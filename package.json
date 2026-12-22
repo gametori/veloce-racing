@@ -1,0 +1,38 @@
+{
+  "name": "veloce-racing",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "start": "node scripts/serve.mjs",
+    "test": "node --import tsx --test tests/*.test.ts",
+    "typecheck": "tsc --noEmit",
+    "lint": "oxlint src tests scripts",
+    "pree2e": "node scripts/prepare-fixture.mjs",
+    "e2e": "node tests/race.mjs",
+    "test:race": "node tests/endurance.mjs",
+    "test:cut": "node tests/endurance.mjs --cut",
+    "test:display": "node tests/display.mjs",
+    "test:controls": "node tests/options.mjs",
+    "test:line": "node tests/endurance.mjs --no-line",
+    "prebenchmark": "node scripts/prepare-fixture.mjs",
+    "benchmark": "node tests/endurance.mjs --benchmark && node tests/race.mjs --benchmark",
+    "check": "npm run typecheck && npm run lint && npm test && npm run build"
+  },
+  "dependencies": {
+    "@fontsource/barlow-condensed": "5.3.1",
+    "@fontsource/rajdhani": "5.3.1",
+    "@mediapipe/tasks-vision": "0.10.32",
+    "three": "0.180.0"
+  },
+  "devDependencies": {
+    "@types/node": "22.15.30",
+    "@types/three": "0.180.0",
+    "esbuild": "0.28.2",
+    "oxlint": "1.43.0",
+    "playwright": "1.59.1",
+    "tsx": "4.23.16",
+    "typescript": "5.9.3"
+  }
+}

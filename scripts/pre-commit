@@ -1,0 +1,16 @@
+#!/bin/sh
+set -eu
+
+# Reject ignored files even if they were force-added.
+ignored=$(git ls-files --cached --ignored --exclude-per-directory=.gitignore)
+if [ -n "$ignored" ]; then
+  echo "Remove ignored files from the index before committing:" >&2
+  printf '%s\n' "$ignored" >&2
+  exit 1
+fi
+
+scanner=$(git rev-parse --git-path hooks/gitleaks)
+if [ ! -x "$scanner" ]; then
+  scanner=gitleaks
+fi
+exec "$scanner" git --pre-commit --staged --redact --no-banner

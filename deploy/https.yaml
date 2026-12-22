@@ -1,0 +1,7 @@
+services:
+  game:
+    environment:
+      VELOCE_DOMAIN: ${VELOCE_DOMAIN:?Set VELOCE_DOMAIN to your public hostname}
+    ports:
+      - "80:8081"
+      - "443:8443"

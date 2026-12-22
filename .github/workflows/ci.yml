@@ -1,0 +1,47 @@
+name: CI
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Guard public files and scan commit history
+        run: |
+          test -z "$(git ls-files --cached --ignored --exclude-per-directory=.gitignore)"
+          cd "$RUNNER_TEMP"
+          curl -fsSL --retry 3 -o scan.tar.gz https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_linux_x64.tar.gz
+          echo '551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb  scan.tar.gz' | sha256sum -c -
+          tar -xzf scan.tar.gz gitleaks
+          ./gitleaks git --redact --no-banner "$GITHUB_WORKSPACE"
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+      - run: npm ci --ignore-scripts --no-audit
+      - run: npm audit --audit-level=high
+      - run: npm run check
+      - name: Test the home server build
+        run: |
+          ./deploy/start.sh
+          curl -fsSI http://127.0.0.1:8080/vision/wasm/vision_wasm_internal.wasm | grep -qi '^content-type: application/wasm'
+          curl -fsS http://127.0.0.1:8080/vision/hand_landmarker.task | cmp - assets/hand_landmarker.task
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8080/package.json)" = 404
+          VELOCE_DOMAIN=race.example.com docker compose --env-file /dev/null -f compose.yaml -f deploy/https.yaml config -q
+          docker compose --env-file /dev/null exec -T -e VELOCE_DOMAIN=race.example.com game caddy adapt --config /etc/caddy/Caddyfile --validate >/dev/null
+      - if: always()
+        run: docker compose --env-file /dev/null down

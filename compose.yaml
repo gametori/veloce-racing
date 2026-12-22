@@ -1,0 +1,15 @@
+services:
+  game:
+    build: .
+    ports:
+      - "127.0.0.1:${VELOCE_PORT:-8080}:8080"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    volumes:
+      - caddy_data:/data
+    restart: unless-stopped
+
+volumes:
+  caddy_data:

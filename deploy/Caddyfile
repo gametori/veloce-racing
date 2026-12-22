@@ -1,0 +1,26 @@
+{
+	admin off
+	persist_config off
+	http_port 8081
+	https_port 8443
+	servers {
+		protocols h1 h2
+	}
+}
+
+# The loopback port stays available for health checks in both modes.
+http://:8080 {$VELOCE_DOMAIN} {
+	root * /srv
+	encode zstd gzip
+	header {
+		-Server
+		Cache-Control "no-cache"
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "no-referrer"
+		Permissions-Policy "camera=(self), microphone=(), geolocation=()"
+		Content-Security-Policy "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; worker-src 'self' blob:; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'; object-src 'none'"
+	}
+	header /vision/wasm/*.wasm Content-Type application/wasm
+	header /vision/*.task Content-Type application/octet-stream
+	file_server
+}

@@ -1,0 +1,16 @@
+**
+!package.json
+!package-lock.json
+!tsconfig.json
+!THIRD_PARTY.md
+!scripts/build.mjs
+!assets/*.webp
+!assets/hand_landmarker.task
+!src/**/*.ts
+!src/**/*.css
+!src/**/*.html
+!src/**/*.svg
+!deploy/Caddyfile
+**/.env
+**/.env.*
+**/*.env
