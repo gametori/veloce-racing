@@ -30,7 +30,10 @@ for (const f of await readdir(vision + '/wasm')) {
 }
 await writeFile(out + '/vision/hand_landmarker.task', model)
 await build({
-  entryPoints: ['src/main.ts', 'src/input/vision-worker.ts'],
+  entryPoints: {
+    main: 'src/main.ts',
+    'vision-worker': 'src/input/vision-worker.ts',
+  },
   bundle: true,
   minify: true,
   legalComments: 'eof',

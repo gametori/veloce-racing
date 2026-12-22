@@ -38,6 +38,7 @@ jobs:
       - name: Test the home server build
         run: |
           ./deploy/start.sh
+          curl -fsS http://127.0.0.1:8080/vision-worker.js | cmp - dist/vision-worker.js
           curl -fsSI http://127.0.0.1:8080/vision/wasm/vision_wasm_internal.wasm | grep -qi '^content-type: application/wasm'
           curl -fsS http://127.0.0.1:8080/vision/hand_landmarker.task | cmp - assets/hand_landmarker.task
           test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8080/package.json)" = 404
