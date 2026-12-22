@@ -23,7 +23,9 @@ try {
     [1920, 1080],
   ]) {
     await page.setViewportSize({ width, height })
-    for (const panel of ['#menu', '#tracks', '#options', '#camera']) {
+    for (const panel of ['#menu', '#tracks', '#options', '#camera', '#multi', '#multi:has(#room-id:visible)']) {
+      if (panel === '#multi') await page.click('#online')
+      if (panel.includes('#room-id')) await page.click('#create-room')
       if (panel === '#tracks') await page.click('#track-picker')
       if (panel === '#options') await page.click('#settings')
       if (panel === '#camera') {
@@ -40,7 +42,8 @@ try {
           .map((b) => b.id || b.textContent)
       )
       assert.deepEqual(clipped, [], panel + ' ' + width + '×' + height + ' controls')
-      if (panel !== '#menu') await page.click(panel + ' .back')
+      if (panel.includes('#room-id')) await page.click('#leave-room')
+      else if (panel !== '#menu' && panel !== '#multi') await page.click(panel + ' .back')
     }
     console.log('PASS viewport', width, height)
   }

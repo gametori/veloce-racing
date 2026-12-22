@@ -50,7 +50,7 @@ export function mapView(canvas: HTMLCanvasElement, track: Track) {
     ctx.lineWidth = race ? 8 : 7
     ctx.strokeStyle = '#ffffffed'
     ctx.stroke(line)
-    if (race) for (const rival of race.rivals) blip(rival.s, '#1e2837', 8)
+    if (race) for (const rival of race.rivals) if (!rival.inactive) blip(rival.s, '#1e2837', 8)
     blip(race?.player.s ?? 0, '#ff3624', race ? 15 : 11)
   }
 }

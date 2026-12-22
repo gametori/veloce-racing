@@ -1,6 +1,23 @@
 services:
+  rooms:
+    build:
+      context: .
+      target: rooms
+    networks: [race]
+    read_only: true
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    restart: unless-stopped
+
   game:
-    build: .
+    build:
+      context: .
+      target: game
+    depends_on:
+      rooms:
+        condition: service_healthy
+    networks: [default, race]
     ports:
       - "127.0.0.1:${VELOCE_PORT:-8080}:8080"
     read_only: true
@@ -10,6 +27,10 @@ services:
     volumes:
       - caddy_data:/data
     restart: unless-stopped
+
+networks:
+  race:
+    internal: true
 
 volumes:
   caddy_data:

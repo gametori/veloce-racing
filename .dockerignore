@@ -10,6 +10,7 @@
 !src/**/*.css
 !src/**/*.html
 !src/**/*.svg
+!server/**/*.ts
 !deploy/Caddyfile
 **/.env
 **/.env.*

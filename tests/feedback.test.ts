@@ -33,3 +33,11 @@ test('the last sector uses the official finish timestamp when the last step over
   assert.equal(splits.update(300.4, 32, 32)?.time, 10)
   assert.deepEqual(splits.history, [10, 12, 10])
 })
+
+test('resuming after the first lap uses the official splits without extrapolating past gates', () => {
+  const splits = new Sectors(4500)
+  assert.deepEqual(splits.sync([30, 31, 34]), { number: 3, time: 34, delta: null })
+  assert.equal(splits.sync([30, 31, 34]), null)
+  assert.deepEqual(splits.sync([30, 31, 34, 29]), { number: 1, time: 29, delta: -1 })
+  assert.deepEqual(splits.history, [30, 31, 34, 29])
+})

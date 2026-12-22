@@ -244,7 +244,7 @@ export class Sound {
     for (const [index, rival] of race.rivals.entries()) {
       const cue = rivalSound(car, rival, race.track.length)
       let voice = mix.rivals[index]
-      if (cue.volume === 0) {
+      if (rival.inactive || cue.volume === 0) {
         if (voice?.audible) {
           voice.volume.setTargetAtTime(0, now, 0.04)
           voice.audible = false

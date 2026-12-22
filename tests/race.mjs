@@ -1,5 +1,7 @@
 import { checkHost } from './host.mjs'
+import { on, once } from 'node:events'
 import { chromium } from 'playwright'
+import { WebSocket } from 'ws'
 import { mkdir, readFile } from 'node:fs/promises'
 import { strict as assert } from 'node:assert'
 import { server } from '../scripts/serve.mjs'
@@ -112,6 +114,74 @@ async function benchmark(mode) {
   console.log(mode, JSON.stringify(stats))
   assert.ok(stats.fps >= 30)
   assert.equal(await page.isVisible('#pause'), false)
+}
+
+async function onlineHands() {
+  const host = new WebSocket(url.replace('http:', 'ws:') + '/ws', { origin: url })
+  const send = (packet) => host.send(JSON.stringify(packet))
+  const signal = AbortSignal.timeout(30000)
+  const replies = on(host, 'message', { signal })
+  async function next(matches) {
+    while (true) {
+      const { value } = await replies.next()
+      const reply = JSON.parse(value[0].toString())
+      if (reply.type === 'error') throw new Error(reply.message)
+      if (matches(reply)) return reply
+    }
+  }
+
+  try {
+    await once(host, 'open', { signal })
+    send({ type: 'create', name: 'Apex', track: 'alpine', difficulty: 'medium' })
+    const { room } = await next((reply) => reply.type === 'welcome')
+    send({ type: 'ready', ready: true })
+    await page.goto(url + '/?track=alpine#room=' + room.code)
+    await wait('#room-code')
+    assert.equal(await page.inputValue('#room-code'), room.code)
+    await page.fill('#nickname', '손 조향')
+    await page.selectOption('#room-controls', 'hands-auto')
+    await click('#join-room')
+    await wait('#room-members')
+    assert.equal(await page.evaluate(() => window.requests), 0)
+    await page.evaluate(() => {
+      window.capture = 'hands'
+    })
+    await click('#ready-room')
+    await wait('#calibrate:enabled')
+    await click('#calibrate')
+    await wait('#room-members')
+    const ready = await next(
+      (reply) =>
+        reply.type === 'room' && reply.room.members.length === 2 && reply.room.members.every((p) => p.ready)
+    )
+    const guest = ready.room.members.find((p) => p.name === '손 조향')
+    assert.ok(guest)
+    assert.equal(await page.evaluate(() => window.stream.active), true)
+    const guestCar = (matches) => next((reply) => reply.type === 'frame' && matches(reply.cars[guest.slot]))
+    send({ type: 'start' })
+    await wait('#net-ping')
+    assert.equal(await page.textContent('#mode'), 'AUTO')
+    await page.waitForFunction(() => Number(document.querySelector('#speed-num').textContent) > 15)
+    await page.evaluate(() => {
+      window.capture = 'flip'
+    })
+    await guestCar(({ driver }) => driver.speed > 4 && driver.steer > 0.1)
+    await shot('multi-hands')
+    await press('Escape')
+    await wait('#pause')
+    assert.equal(await page.evaluate(() => window.stream.active), false)
+    await guestCar(({ driver }) => driver.braking && driver.speed === 0)
+    await click('#pause .back')
+    await wait('#menu')
+    await guestCar((car) => car.dnf)
+    assert.equal(await page.evaluate(() => window.stream.active), false)
+    console.log(
+      'PASS invite, hand calibration, online steering and auto throttle, pause brake, camera release, leave'
+    )
+  } finally {
+    await replies.return()
+    host.close()
+  }
 }
 
 try {
@@ -369,6 +439,8 @@ try {
   assert.equal(await page.evaluate(() => window.stream.active), false)
   assert.deepEqual(errors, [])
   console.log('PASS camera+manual, camera+auto, loss, release, no outside requests')
+  await onlineHands()
+  assert.deepEqual(errors, [])
 } catch (e) {
   console.log((await page.locator('body').innerText()).slice(0, 500))
   await shot('failure')

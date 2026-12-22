@@ -2,6 +2,7 @@ import { createServer } from 'node:http'
 import { readFile } from 'node:fs/promises'
 import { spawn } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
+import { attachRooms } from '../runtime/rooms.mjs'
 
 const host = '127.0.0.1'
 const types = {
@@ -18,7 +19,7 @@ const types = {
 const dist = new URL('../dist/', import.meta.url)
 const banner = 'veloce-costa-azzurra'
 export function server() {
-  return createServer(async (req, res) => {
+  const app = createServer(async (req, res) => {
     const path = req.url.split('?')[0]
     const file = path === '/' ? 'index.html' : path.slice(1)
     if (
@@ -37,8 +38,7 @@ export function server() {
         'x-game': banner,
         'x-content-type-options': 'nosniff',
         'permissions-policy': 'microphone=(), camera=(self)',
-        'content-security-policy':
-          "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; worker-src 'self' blob:; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'",
+        'content-security-policy': `default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; worker-src 'self' blob:; connect-src 'self' ws://${host}:${res.socket.localPort}; base-uri 'none'; frame-ancestors 'none'`,
       })
       res.end(data)
     } catch (error) {
@@ -49,6 +49,8 @@ export function server() {
       }
     }
   })
+  attachRooms(app)
+  return app
 }
 
 async function launch(port) {

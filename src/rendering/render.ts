@@ -11,6 +11,7 @@ import { createMirrors } from './mirrors'
 import { createSpray } from './world/spray'
 import { Lens } from './lens'
 import { adjustScale } from './scale'
+import type { Lobby } from '../net/protocol'
 
 const lights = {
   costa: {
@@ -97,6 +98,8 @@ export class RacingView {
   private height = 0
   private cameraSide = 0
   private dirty = true
+  private room?: Lobby
+  private names = new Map<number, HTMLElement>()
 
   constructor(canvas: HTMLCanvasElement) {
     const renderer = (this.renderer = new T.WebGLRenderer({
@@ -130,6 +133,56 @@ export class RacingView {
   recover(driver: Driver) {
     this.cameraSide = 0
     this.spray(driver, 0, true)
+  }
+
+  clearTraffic() {
+    if (!this.room) return
+    this.room = undefined
+    for (const tag of this.names.values()) tag.remove()
+    this.names.clear()
+    this.cars.forEach((car, i) => car.setLivery(grid[i][0], grid[i][1]))
+    this.dirty = true
+  }
+
+  traffic(room: Lobby, self: number) {
+    if (this.room === room) return
+    this.room = room
+    const hud = document.getElementById('hud')!
+    for (const [i, car] of this.cars.entries()) {
+      const slot = i === 0 ? self : i <= self ? i - 1 : i
+      const [color, number] = grid[slot]
+      car.setLivery(color, number)
+      if (!i) continue
+      const member = room.members.find(m => m.slot === slot)
+      if (!member) continue
+      const tag = this.names.get(i) ?? document.createElement('bdi')
+      tag.className = 'driver-tag'
+      tag.style.borderLeftColor = '#' + color.toString(16).padStart(6, '0')
+      tag.textContent = member.name + (member.connected ? '' : ' ···')
+      tag.hidden = true
+      this.names.set(i, tag)
+      hud.append(tag)
+    }
+  }
+
+  private drawNames() {
+    if (!this.names.size) return
+    this.camera.updateMatrixWorld()
+    for (const [i, tag] of this.names) {
+      const car = this.cars[i].root
+      const distance = car.position.distanceTo(this.camera.position)
+      target.copy(car.position)
+      target.y += 1.68
+      target.project(this.camera)
+      tag.hidden = !car.visible || distance > 140 || target.z < 0 || target.z > 1 ||
+        Math.abs(target.x) > 0.94 || Math.abs(target.y) > 0.9
+      if (!tag.hidden) {
+        const x = (target.x + 1) * this.width * 0.5
+        const y = (1 - target.y) * this.height * 0.5
+        tag.style.transform = `translate(${x}px,${y}px) translate(-50%, -100%)`
+        tag.style.opacity = String(Math.min(1, (140 - distance) / 42))
+      }
+    }
   }
 
   private resize() {
@@ -256,7 +309,10 @@ export class RacingView {
       this.showroom(t)
     } else {
       this.adapt(dt)
-      race.rivals.forEach((driver, i) => this.placeCar(driver, i + 1, dt))
+      race.rivals.forEach((driver, i) => {
+        this.cars[i+1].root.visible = !driver.inactive
+        if (!driver.inactive) this.placeCar(driver, i + 1, dt)
+      })
       this.follow(race.player, dt, onboard)
       if (kick > 0) {
         const side = race.impact?.side ?? 1
@@ -264,6 +320,7 @@ export class RacingView {
         this.camera.rotateX(kick * 0.018 * Math.cos(t * 79))
       }
     }
+    if (!menu) this.drawNames()
     sun.target.position.copy(this.cars[0].root.position)
     sun.position.copy(sun.target.position).add(sunlight)
     this.mirrors(renderer, !menu && onboard && this.quality !== 'low', t)

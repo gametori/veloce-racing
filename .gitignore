@@ -1,6 +1,7 @@
 # Dependencies, bundles and local runs
 node_modules/
 dist/
+runtime/
 coverage/
 test-results/
 playwright-report/

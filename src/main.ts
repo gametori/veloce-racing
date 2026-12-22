@@ -11,8 +11,11 @@ import { Hud, element, label } from './ui/hud'
 import { RacingView } from './rendering/render'
 import { RaceClock, Settings } from './app/session'
 import { Sound } from './audio/sound'
+import { Online } from './app/online'
+import { Prediction } from './net/prediction'
+import type { Lobby } from './net/protocol'
 
-type Screen = 'menu' | 'tracks' | 'camera' | 'options' | 'race' | 'pause' | 'result'
+type Screen = 'menu' | 'tracks' | 'camera' | 'options' | 'race' | 'pause' | 'result' | 'multi'
 const hand = new HandSteering(element<HTMLVideoElement>('preview'))
 const hud = new Hud(new Settings(undefined, activeTrack.id))
 const sound = new Sound()
@@ -43,6 +46,34 @@ let rejoining = false
 let previous = 0
 let lastDraw = 0
 let view: RacingView
+let prediction: Prediction | undefined
+let missingHand = 0
+const online = new Online(
+  {
+    panel: () => show('multi'),
+    menu: () => show('menu'),
+    track: changeTrack,
+    controls: configure,
+    prepare: () => {
+      rejoining = false
+      prepareCamera(singleByPedals[auto ? 'auto' : 'manual'])
+    },
+    stopCamera: () => hand.stop(),
+    unlock: () => sound.unlock(),
+    begin: onlineGrid,
+    record: (lap) => hud.record(lap),
+    receive: (frame) => {
+      prediction?.receive(frame, performance.now())
+      view.traffic(online.room!, online.slot)
+    },
+    finished: (dnf) => {
+      show('multi')
+      if (!dnf) sound.finish()
+    },
+    message: (text) => hud.notify(text, race.time),
+  },
+  () => prefs.difficulty
+)
 
 function show(next: Screen) {
   options.cancel()
@@ -54,13 +85,16 @@ function show(next: Screen) {
   element('menu').hidden = next !== 'menu'
   element('hud').hidden = next !== 'race'
   element('overlay').hidden = next === 'race' || next === 'menu'
-  for (const name of ['camera', 'tracks', 'options', 'pause', 'result']) element(name).hidden = next !== name
-  if (next === 'menu') {
-    race = new Race(prefs.difficulty, activeTrack)
+  for (const name of ['camera', 'tracks', 'options', 'pause', 'result', 'multi'])
+    element(name).hidden = next !== name
+  if (next === 'multi' || next === 'menu') {
+    if (prediction || next === 'menu') race = new Race(prefs.difficulty, activeTrack)
+    prediction = undefined
+    view.clearTraffic()
     rejoining = false
   }
   if (next !== 'race') sound.tick(0, false, false, false)
-  if (next !== 'race' && next !== 'camera') hand.stop()
+  if (next !== 'race' && next !== 'camera' && !(next === 'multi' && online.cameraReady)) hand.stop()
   previous = lastDraw = 0
 }
 
@@ -73,6 +107,7 @@ function configure(byHand: boolean, adaptive: boolean) {
   hands = byHand
   if (hands) handAuto = adaptive
   auto = hands && adaptive
+  online.controls(hands, auto)
   button('auto-btn').disabled = !hands
   button('auto-btn').title = hands ? '코너와 앞차에 맞춰 가속·제동' : '손 인식 모드에서 사용할 수 있습니다.'
   hud.setPedals(auto)
@@ -103,9 +138,27 @@ function grid() {
   soundedImpact = 0
   clock = new RaceClock()
   hud.reset(auto)
+  online.hud()
   hud.update(race, 3, 0, true)
   show('race')
   sound.beep(false)
+}
+
+function onlineGrid(room: Lobby, slot: number, reconnect: boolean) {
+  if (!reconnect) {
+    race = new Race(room.difficulty, activeTrack)
+    soundedImpact = 0
+    clock = new RaceClock()
+    hud.reset(auto)
+    sound.beep(false)
+  }
+  prediction = new Prediction(race, slot)
+  missingHand = 0
+  online.hud()
+  if (reconnect) return
+  hud.update(race, 3, 0, true)
+  show('race')
+  if (document.hidden || (hands && !online.cameraReady)) pause()
 }
 
 function prepareCamera(single: boolean) {
@@ -121,8 +174,13 @@ function prepareCamera(single: boolean) {
       : '양손을 편한 높이와 각도로 1.5초간 유지하세요. 그 자세에서 핸들을 돌리듯 양손을 기울이면 됩니다.'
   )
   button('calibrate').disabled = true
-  button('calibrate').querySelector('span')!.textContent = rejoining ? '이 자세로 계속' : '이 자세로 출발'
-  label('fallback', rejoining ? '키보드로 계속하기' : '키보드로 출발')
+  const lobby = online.room?.phase === 'lobby'
+  button('calibrate').querySelector('span')!.textContent = lobby
+    ? '이 자세로 준비'
+    : rejoining
+      ? '이 자세로 계속'
+      : '이 자세로 출발'
+  label('fallback', lobby ? '키보드로 준비' : rejoining ? '키보드로 계속하기' : '키보드로 출발')
   void connect(hand, single)
 }
 
@@ -134,8 +192,11 @@ function start() {
 }
 
 function enterRace() {
+  if (online.room?.phase === 'lobby') return online.confirm()
   if (!rejoining) return grid()
   rejoining = false
+  missingHand = 0
+  clock.lost = false
   show('race')
 }
 
@@ -145,19 +206,23 @@ function calibrate() {
 
 function pause() {
   if (screen !== 'race') return
+  online.brake()
   show('pause')
   pauseInfo()
 }
 
 function pauseInfo() {
+  const racing = !!prediction
+  element('pause').querySelector<HTMLButtonElement>('.restart')!.hidden = racing
+  element('pause').querySelector<HTMLButtonElement>('.back')!.textContent = racing ? '방 나가기' : '메인 메뉴'
   button('switch-key').hidden = !hands
-  label('pause-title', clock.lost ? '손 인식 일시 중단' : '일시 정지')
+  label('pause-title', clock.lost ? '손 인식 일시 중단' : racing ? '레이스 진행 중' : '일시 정지')
   button('resume').querySelector('span')!.textContent = hands ? '카메라 연결 후 계속' : '계속하기'
   const steering = hands
     ? '재개할 때 손의 기준 자세를 다시 맞춥니다.'
     : keyName(prefs.keys.left) + ' ' + keyName(prefs.keys.right) + ' 조향　'
   const speed = auto ? '가속·제동은 자동입니다.' : pedalHint()
-  label('pause-info', steering + ' ' + speed)
+  label('pause-info', racing ? '다른 차는 계속 달리고 내 차에는 브레이크가 걸립니다.' : steering + ' ' + speed)
 }
 
 function resume() {
@@ -175,6 +240,8 @@ function keyboard() {
 }
 
 function back() {
+  if (screen === 'multi' || (screen === 'pause' && online.room)) return online.leave()
+  if (screen === 'camera' && online.room?.phase === 'lobby') return online.cancelCalibration()
   if (screen === 'options' && pauseOptions) {
     show('pause')
     return pauseInfo()
@@ -209,7 +276,16 @@ function drive(dt: number) {
   const manual = controls(keys, prefs.keys)
   const input = { ...manual, steer: state?.steer ?? manual.steer, auto }
   const before = Math.ceil(clock.countdown)
-  clock.advance(dt, tracked, (step) => race.step(step, input))
+  if (prediction) {
+    const now = performance.now()
+    missingHand = tracked ? 0 : missingHand + dt
+    clock.lost = missingHand >= 0.48
+    const command = tracked ? input : { brake: true, steer: 0, gas: false, auto: false }
+    const seq = online.drive(command, now)
+    prediction.advance(dt, command, seq, now)
+    clock.countdown = prediction.countdown
+    online.hud()
+  } else clock.advance(dt, tracked, (step) => race.step(step, input))
   if (clock.lost) return pause()
   const after = Math.ceil(clock.countdown)
   if (after !== before && after >= 0) sound.beep(after === 0)
@@ -220,8 +296,9 @@ function drive(dt: number) {
   }
   sound.road(race, race.player.throttle > 0.08, prefs.pov === 'onboard')
   sound.tick(speed, braking, surfaceAt(s, offset, activeTrack) !== 'asphalt', true)
-  hud.update(race, clock.countdown, state?.angle ?? steer * 40, tracked)
-  if (race.finished) {
+  const sectors = prediction && (prediction.latest?.cars[prediction.slot].sectors ?? [])
+  hud.update(race, clock.countdown, state?.angle ?? steer * 40, tracked, sectors)
+  if (race.finished && !prediction) {
     hud.finish(race)
     show('result')
     sound.finish()
@@ -231,11 +308,12 @@ function drive(dt: number) {
 function frame(now: number) {
   const dt = previous ? Math.max(0, (now - previous) / 1000) : 0
   previous = now
-  if (screen === 'camera' && ready(hand, singlePalm, rejoining)) calibrate()
+  if (screen === 'camera' && ready(hand, singlePalm, rejoining, online.room?.phase === 'lobby')) calibrate()
   else if (screen === 'race') drive(dt)
   if (!document.hidden && (screen !== 'menu' || now - lastDraw >= 32)) {
     const menu =
       screen === 'menu' ||
+      screen === 'multi' ||
       screen === 'tracks' ||
       (screen === 'options' && !pauseOptions) ||
       (screen === 'camera' && !rejoining)
@@ -274,7 +352,8 @@ function shortcuts(e: KeyboardEvent) {
     hud.notify(prefs.line ? '주행 라인 켜짐' : '주행 라인 꺼짐', race.time, 1.25)
   }
   if (screen === 'race' && e.code === 'KeyR' && clock.countdown <= 0) {
-    race.recover()
+    if (prediction) online.recover()
+    else race.recover()
     view.recover(race.player)
   }
   if (screen === 'race' && hands && e.code === 'Space') {
@@ -331,6 +410,7 @@ function listen() {
   window.addEventListener('pagehide', () => hand.stop())
   document.addEventListener('visibilitychange', () => {
     if (!document.hidden) return
+    online.hideCamera()
     pause()
     if (screen === 'camera') back()
   })
@@ -382,6 +462,7 @@ function boot() {
     restoreSetup()
     listen()
     show('menu')
+    online.restore()
     requestAnimationFrame(frame)
   } catch (error) {
     console.error(error)

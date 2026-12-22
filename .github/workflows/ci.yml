@@ -44,5 +44,7 @@ jobs:
           test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8080/package.json)" = 404
           VELOCE_DOMAIN=race.example.com docker compose --env-file /dev/null -f compose.yaml -f deploy/https.yaml config -q
           docker compose --env-file /dev/null exec -T -e VELOCE_DOMAIN=race.example.com game caddy adapt --config /etc/caddy/Caddyfile --validate >/dev/null
+      - name: Race through the deployed WebSocket proxy
+        run: node tests/deployed-rooms.mjs
       - if: always()
         run: docker compose --env-file /dev/null down

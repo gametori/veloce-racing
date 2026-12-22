@@ -42,6 +42,17 @@ await build({
   target: ['chrome120', 'safari17'],
   outdir: out,
 })
+// Keep the authority and its dependencies outside the public web root.
+await build({
+  entryPoints: ['server/entry.ts'],
+  bundle: true,
+  platform: 'node',
+  format: 'esm',
+  target: 'node20',
+  banner: { js: "import { createRequire } from 'node:module'; const require = createRequire(import.meta.url)" },
+  outfile: 'runtime/rooms.mjs',
+})
+await copyFile('node_modules/ws/LICENSE', 'runtime/ws-LICENSE.txt')
 const notices = [await readFile('THIRD_PARTY.md', 'utf8')]
 for (const name of ['three', '@fontsource/barlow-condensed', '@fontsource/rajdhani', '@mediapipe/tasks-vision']) {
   const dir = 'node_modules/' + name

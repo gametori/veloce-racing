@@ -17,10 +17,10 @@ import {
 
 export const LAPS = 2
 export type Difficulty = 'easy' | 'medium' | 'hard'
-type Rival = Driver & { finishedAt?: number }
-const PACE: Record<Difficulty, number> = { easy: 0.79, medium: 0.87, hard: 0.905 }
+type Rival = Driver & { finishedAt?: number; inactive?: boolean }
+export const PACE: Record<Difficulty, number> = { easy: 0.79, medium: 0.87, hard: 0.905 }
 
-function crossingTime(start: number, end: number, line: number, elapsed: number, dt: number) {
+export function crossingTime(start: number, end: number, line: number, elapsed: number, dt: number) {
   const fraction = end > start ? Math.min(1, Math.max(0, (line - start) / (end - start))) : 1
   return elapsed + dt * fraction
 }
@@ -102,6 +102,10 @@ export class Race {
 
   get position() {
     return this.result ?? this.rivals.reduce((rank, r) => rank + Number(r.s > this.player.s), 1)
+  }
+
+  setOfficialPosition(position: number) {
+    this.result = position
   }
 
   get finished() {

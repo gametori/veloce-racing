@@ -47,6 +47,10 @@
         <path d="M2 11q10-4 20 0M2 12q8 0 9 10m11-10q-8 0-9 10" />
       </symbol>
       <symbol id="pause-icon" viewBox="0 0 24 24"><path d="M8 5v14m8-14v14" stroke-width="4" /></symbol>
+      <symbol id="drivers" viewBox="0 0 24 24">
+        <circle cx="9" cy="8" r="3.7" />
+        <path d="M2 20v-1a7 6 0 0 1 14 0v1M16 5a3.5 3.5 0 0 1 0 6.5M19 14q3 1 3 5v1" />
+      </symbol>
     </svg>
     <canvas id="view" aria-label="코스타 아주라 서킷"></canvas>
     <div id="load">
@@ -111,9 +115,14 @@
             </div>
           </div>
         </div>
-        <button class="primary" id="start">
-          <span>레이스 시작</span><svg><use href="#arrow" /></svg>
-        </button>
+        <div class="race-actions">
+          <button class="primary" id="start">
+            <span>혼자 달리기</span><svg><use href="#arrow" /></svg>
+          </button>
+          <button class="secondary" id="online" aria-haspopup="dialog">
+            <svg><use href="#drivers" /></svg>친구와 달리기
+          </button>
+        </div>
         <p id="hint"></p>
       </section>
       <aside class="record">
@@ -163,9 +172,71 @@
       <div id="toast" hidden></div>
       <div id="brake-cue" hidden></div>
       <span id="penalty" hidden></span>
+      <aside id="net-board" hidden>
+        <div id="net-ping" aria-label="서버 왕복 지연"></div>
+        <ol id="net-order" aria-label="참가자 실시간 순위"></ol>
+      </aside>
       <div id="guide"><kbd>L</kbd> 주행 라인　 <kbd>Esc</kbd> 일시 정지</div>
     </section>
     <div id="overlay" hidden>
+      <section class="panel" id="multi" role="dialog" aria-labelledby="multi-title" hidden>
+        <div class="room-preview">
+          <img id="room-photo" alt="" />
+          <div>
+            <p class="tag"><b></b> MULTIPLAYER</p>
+            <h2 id="multi-title">친구와 달리기</h2>
+          </div>
+          <div>
+            <p id="room-summary"></p>
+            <strong id="room-track"></strong>
+          </div>
+        </div>
+        <div class="room-content">
+          <div id="room-entry">
+            <label for="nickname">닉네임</label>
+            <input id="nickname" maxlength="16" autocomplete="off" placeholder="이름을 입력하세요" />
+          </div>
+          <div id="room-members" hidden>
+            <div id="invite-room">
+              <div>방 코드 <strong id="room-id"></strong></div>
+              <button class="secondary" id="copy-room">
+                <svg viewBox="0 0 24 24">
+                  <rect x="8" y="8" width="13" height="13" rx="2" />
+                  <path d="M4 16a2 2 0 0 1-1-2V5a2 2 0 0 1 2-2h9a2 2 0 0 1 2 1" />
+                </svg>
+                초대 링크 복사
+              </button>
+            </div>
+            <p id="room-notice"></p>
+            <ol id="room-grid" aria-label="참가자 명단"></ol>
+          </div>
+          <label id="room-control-label">
+            조작 방식
+            <select id="room-controls">
+              <option value="keyboard">키보드 · 수동</option>
+              <option value="hands-auto">손 인식 · 자동 가속</option>
+              <option value="hands-manual">손 인식 · 수동 가속</option>
+            </select>
+          </label>
+          <div id="room-connect">
+            <button class="primary" id="create-room">
+              방 만들기 <svg><use href="#arrow" /></svg>
+            </button>
+            <label for="room-code">친구의 방 코드</label>
+            <div class="room-join">
+              <input id="room-code" autocomplete="off" maxlength="6" spellcheck="false" placeholder="6자리 코드" />
+              <button class="secondary" id="join-room">참가하기</button>
+            </div>
+          </div>
+          <div id="room-actions" hidden>
+            <button class="primary" id="ready-room">준비하기</button>
+            <button class="primary" id="start-room">레이스 시작</button>
+            <button class="primary" id="rematch-room">다시 대기실로</button>
+          </div>
+          <p id="multi-status" role="status"></p>
+          <button id="leave-room">돌아가기</button>
+        </div>
+      </section>
       <section class="panel" id="tracks" role="dialog" aria-labelledby="track-heading" hidden>
         <p class="tag"><b></b> CIRCUIT SELECT</p>
         <h2 id="track-heading">서킷 선택</h2>

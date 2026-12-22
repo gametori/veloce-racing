@@ -56,6 +56,25 @@ export function createCar(color: number, number: number, detailed: boolean) {
   contactShadows(root)
   return {
     root,
+    setLivery(next: number, number: number) {
+      if (next === color) return
+      // Colours are baked into merged geometry. Update just the team paint
+      // when a seat is assigned, keeping the cockpit and wheel meshes alive.
+      const old = new T.Color(color).toArray().map(Math.fround)
+      const rgb = new T.Color(next)
+      root.traverse(part => {
+        if (!(part instanceof T.Mesh)) return
+        const attr = part.geometry.getAttribute('color')
+        if (!attr) return
+        for (let i = 0; i < attr.count; i++) {
+          if (attr.getX(i) === old[0] && attr.getY(i) === old[1] && attr.getZ(i) === old[2])
+            attr.setXYZ(i, rgb.r, rgb.g, rgb.b)
+        }
+        attr.needsUpdate = true
+      })
+      color = next
+      paint.setNumber(number)
+    },
     setOnboard(active: boolean) {
       cockpit?.setOnboard(active)
     },

@@ -48,6 +48,11 @@ export class Hud {
     label('mode', auto ? 'AUTO' : 'MANUAL')
   }
 
+  record(lap: number) {
+    this.settings.record(lap)
+    this.records()
+  }
+
   notify(text: string, time: number, duration = 1.8) {
     this.advisory = text
     this.advisoryUntil = time + duration
@@ -63,24 +68,25 @@ export class Hud {
     this.lapBanner = ''
   }
 
-  update(race: Race, countdown: number, angle: number, tracked: boolean) {
+  update(race: Race, countdown: number, angle: number, tracked: boolean, officialSectors?: readonly number[]) {
     const driver = race.player
     const laps = race.lapTimes
     const crossed = this.lastLap !== laps.length
     if (crossed) {
       const split = laps[laps.length - 1]
       this.lapBanner = 'LAP ' + laps.length + '　' + formatTime(split)
-      if (race.penalty === this.previousLapPenalty) this.settings.record(split)
+      if (!officialSectors && race.penalty === this.previousLapPenalty) this.record(split)
       this.previousLapPenalty = race.penalty
       this.lastLap = laps.length
       this.completedTime += split
-      this.records()
     }
     const { gear, rpm } = drivetrain(driver.speed)
     label('pos', String(race.position))
     label('lap', String(Math.min(laps.length + 1, LAPS)))
     label('time', liveTime(Math.max(0, race.time - this.completedTime)))
-    const sector = this.sectors.update(driver.s, race.time, crossed ? this.completedTime : undefined)
+    const sector = officialSectors
+      ? this.sectors.sync(officialSectors)
+      : this.sectors.update(driver.s, race.time, crossed ? this.completedTime : undefined)
     if (sector) {
       const diff = sector.delta
       const delta = diff === null ? '' : '   ' + (diff < 0 ? '−' : '+') + Math.abs(diff).toFixed(3)

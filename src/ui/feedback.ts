@@ -5,6 +5,7 @@ export function blindSpots({ player, rivals, track }: Race) {
   let left = false,
     right = false
   for (const rival of rivals) {
+    if (rival.inactive) continue
     const gap = rival.s - player.s
     const relative = gap - Math.round(gap / track.length) * track.length
     const side = rival.offset - player.offset
@@ -22,6 +23,15 @@ export class Sectors {
   private lastGate = 0
   readonly history: number[] = []
   constructor(private length: number) {}
+
+  sync(splits: readonly number[]) {
+    if (splits.length <= this.history.length) return null
+    this.history.push(...splits.slice(this.history.length))
+    const current = splits.length - 1
+    const time = splits[current]
+    return { number: (current % 3) + 1, time, delta: current < 3 ? null : time - splits[current - 3] }
+  }
+
   update(s: number, time: number, lapEndTime?: number) {
     const gate = (this.length * this.next) / 3
     let result = null

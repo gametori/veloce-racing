@@ -169,6 +169,12 @@ export function createFinishes(color: number, number: number, detailed: boolean)
     parts.patch([label, 0xffffff], columns, rows, surface, marks[name])
   }
   return {
+    setNumber(next: number) {
+      if (next === number) return
+      number = next
+      label.map?.dispose()
+      label.map = atlas(next, detailed)
+    },
     stamp,
     lamp,
     carbon,

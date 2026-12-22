@@ -65,14 +65,14 @@ function markers(points: { x: number; y: number }[]) {
   })
 }
 
-export function ready(hand: HandSteering, single: boolean, rejoining: boolean) {
+export function ready(hand: HandSteering, single: boolean, rejoining: boolean, lobby = false) {
   const { points, stableFor, error } = hand.read()
   markers(points)
   const detected = points.length > 0
   confirm.disabled = !detected
   progress.style.transform = 'scaleX(' + Math.min(1, stableFor / hold) + ')'
   const hint = single ? '한 손만 카메라에 보여 주세요.' : '화면 어디든 양손이 보이면 됩니다.'
-  const action = rejoining ? '재개' : '출발'
+  const action = lobby ? '준비 완료' : rejoining ? '재개' : '출발'
   const text =
     error ||
     (detected
